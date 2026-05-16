@@ -25,6 +25,16 @@ CHROME_HISTORY = Path.home() / "Library/Application Support/Google/Chrome/Defaul
 TEMP_HISTORY = "/tmp/History-six-sense"
 DEFAULT_MONTHS = 2
 
+# Default blacklist patterns (built-in)
+DEFAULT_BLACKLIST = [
+    "localhost",
+    "*.ads.com",
+    "*mp.weixin.qq.com/cgi-bin/*",
+    "*google.com/search?*",
+    "*baidu.com/s?*",
+    "*creator.xiaohongshu.com*",
+]
+
 
 def ensure_data_dir():
     """Create data directory if it doesn't exist"""
@@ -124,12 +134,19 @@ def query_browser_history(since_timestamp=None, months=None):
 
 
 def load_blacklist():
-    """Load blacklist from file"""
+    """Load blacklist from file and merge with default blacklist"""
+    patterns = list(DEFAULT_BLACKLIST)  # Start with default patterns
+
     if BLACKLIST_FILE.exists():
         with open(BLACKLIST_FILE, 'r', encoding='utf-8') as f:
             data = json.load(f)
-            return data.get('patterns', [])
-    return []
+            user_patterns = data.get('patterns', [])
+            # Add user patterns (avoid duplicates)
+            for pattern in user_patterns:
+                if pattern not in patterns:
+                    patterns.append(pattern)
+
+    return patterns
 
 
 def save_blacklist(patterns):
@@ -145,7 +162,7 @@ def save_blacklist(patterns):
 def is_blacklisted(url, blacklist_patterns):
     """
     Check if URL matches any blacklist pattern
-    Supports wildcard patterns like *.example.com
+    Supports wildcard patterns like *.example.com or *example.com/path/*
     """
     try:
         parsed = urlparse(url)
@@ -153,12 +170,20 @@ def is_blacklisted(url, blacklist_patterns):
 
         for pattern in blacklist_patterns:
             # Convert wildcard pattern to regex
-            # *.example.com -> ^.*\.example\.com$
             regex_pattern = pattern.replace('.', r'\.').replace('*', '.*')
             regex_pattern = f'^{regex_pattern}$'
 
-            if re.match(regex_pattern, domain, re.IGNORECASE):
-                return True
+            # If pattern contains '/', match against full URL (without scheme)
+            if '/' in pattern:
+                url_without_scheme = f"{domain}{parsed.path}"
+                if parsed.query:
+                    url_without_scheme += f"?{parsed.query}"
+                if re.match(regex_pattern, url_without_scheme, re.IGNORECASE):
+                    return True
+            else:
+                # Pattern is domain-only, match against domain
+                if re.match(regex_pattern, domain, re.IGNORECASE):
+                    return True
 
         return False
     except:
@@ -212,6 +237,40 @@ def is_homepage(url):
         return False
 
 
+def is_backend_page(url):
+    """
+    Check if URL is a backend/admin page (not actual content)
+    Returns True if it should be filtered out
+    """
+    try:
+        parsed = urlparse(url)
+
+        # WeChat public account backend pages
+        if 'mp.weixin.qq.com' in parsed.netloc:
+            if '/cgi-bin/' in parsed.path:
+                return True
+
+        # Add more backend patterns here if needed
+        # Example: admin panels, login pages, etc.
+        backend_patterns = [
+            '/admin/',
+            '/login',
+            '/logout',
+            '/signin',
+            '/signout',
+            '/auth/',
+            '/account/settings',
+        ]
+
+        for pattern in backend_patterns:
+            if pattern in parsed.path.lower():
+                return True
+
+        return False
+    except:
+        return False
+
+
 def should_filter(url, blacklist_patterns):
     """
     Check if URL should be filtered out
@@ -228,10 +287,45 @@ def should_filter(url, blacklist_patterns):
     return False, None
 
 
+def calculate_heat_score(visit_count, last_visit_time):
+    """
+    Calculate heat score with time decay
+
+    Formula: heat_score = visit_count × time_decay_factor
+
+    Time decay factor:
+    - Last 7 days: 1.0 (full weight)
+    - 8-30 days: 0.5
+    - 31-90 days: 0.2
+    - 90+ days: 0.1
+    """
+    from datetime import datetime, timedelta
+
+    try:
+        last_visit = datetime.strptime(last_visit_time, "%Y-%m-%d %H:%M:%S")
+        now = datetime.now()
+        days_ago = (now - last_visit).days
+
+        # Determine time decay factor
+        if days_ago <= 7:
+            decay_factor = 1.0
+        elif days_ago <= 30:
+            decay_factor = 0.5
+        elif days_ago <= 90:
+            decay_factor = 0.2
+        else:
+            decay_factor = 0.1
+
+        return visit_count * decay_factor
+    except:
+        # If parsing fails, use minimum decay
+        return visit_count * 0.1
+
+
 def merge_data(existing_pages, new_results):
     """
     Merge new browser history with existing data
-    累加 visit_count, update last_visit_time
+    Use the latest visit_count from Chrome (not cumulative)
     """
     # Create lookup dict for existing pages
     pages_dict = {page['url']: page for page in existing_pages}
@@ -239,8 +333,8 @@ def merge_data(existing_pages, new_results):
     # Merge new results
     for url, title, visit_count, last_visit_time in new_results:
         if url in pages_dict:
-            # Existing URL: 累加 visit_count, update timestamp
-            pages_dict[url]['visit_count'] += visit_count
+            # Existing URL: use the latest visit_count from Chrome (not cumulative!)
+            pages_dict[url]['visit_count'] = visit_count
             # Update to newer timestamp
             if last_visit_time > pages_dict[url]['last_visit_time']:
                 pages_dict[url]['last_visit_time'] = last_visit_time
@@ -257,8 +351,12 @@ def merge_data(existing_pages, new_results):
                 'tags': []
             }
 
-    # Convert back to list and sort by visit_count
-    pages = sorted(pages_dict.values(), key=lambda x: x['visit_count'], reverse=True)
+    # Calculate heat score for each page
+    for page in pages_dict.values():
+        page['heat_score'] = calculate_heat_score(page['visit_count'], page['last_visit_time'])
+
+    # Sort by heat score (time-decayed) instead of raw visit_count
+    pages = sorted(pages_dict.values(), key=lambda x: x['heat_score'], reverse=True)
     return pages
 
 
@@ -283,8 +381,151 @@ def save_data(pages, first_created_time=None):
     return earliest_time
 
 
+def calculate_relative_time(last_visit_time):
+    """
+    Calculate relative time and time level
+    Returns (relative_time_str, time_level)
+    """
+    from datetime import datetime, timedelta
+
+    try:
+        last_visit = datetime.strptime(last_visit_time, "%Y-%m-%d %H:%M:%S")
+        now = datetime.now()
+        delta = now - last_visit
+
+        # Calculate relative time
+        seconds = delta.total_seconds()
+        minutes = seconds / 60
+        hours = minutes / 60
+        days = delta.days
+
+        if seconds < 60:
+            relative_time = "刚刚"
+            time_level = "today"
+        elif minutes < 60:
+            relative_time = f"{int(minutes)}分钟前"
+            time_level = "today"
+        elif hours < 24:
+            relative_time = f"{int(hours)}小时前"
+            time_level = "today"
+        elif days == 1:
+            relative_time = "昨天"
+            time_level = "yesterday"
+        elif days < 7:
+            relative_time = f"{days}天前"
+            time_level = "week"
+        elif days < 30:
+            weeks = days // 7
+            relative_time = f"{weeks}周前"
+            time_level = "month"
+        elif days < 365:
+            months = days // 30
+            relative_time = f"{months}个月前"
+            time_level = "old"
+        else:
+            years = days // 365
+            relative_time = f"{years}年前"
+            time_level = "old"
+
+        return relative_time, time_level
+    except:
+        return "未知", "old"
+
+
+def group_pages_by_domain(pages):
+    """Group pages by domain and return sorted groups, preserving page order within each group"""
+    from collections import OrderedDict
+
+    # Use OrderedDict to preserve insertion order
+    groups = OrderedDict()
+    for page in pages:
+        domain = page['domain']
+        if domain not in groups:
+            groups[domain] = []
+        groups[domain].append(page)
+
+    # Convert to list of dicts and sort by total pages in each group
+    grouped = []
+    for domain, domain_pages in groups.items():
+        grouped.append({
+            'domain': domain,
+            'pages': domain_pages,  # Pages are in the same order as input
+            'count': len(domain_pages),
+            'total_visits': sum(p['visit_count'] for p in domain_pages)
+        })
+
+    # Sort groups by page count (descending)
+    grouped.sort(key=lambda x: x['count'], reverse=True)
+
+    return grouped
+
+
 def generate_dashboard(pages, last_update_time, first_created_time, blacklist_patterns):
     """Generate HTML dashboard using Jinja2 template"""
+    from datetime import datetime, timedelta
+
+    # Filter pages based on current blacklist (apply filter at display time, not save time)
+    filtered_pages = []
+    for page in pages:
+        should_remove, reason = should_filter(page['url'], blacklist_patterns)
+        if not should_remove:
+            filtered_pages.append(page)
+
+    # Split pages into two lists: recent (last 7 days) and frequent (all time)
+    recent_pages = []
+    frequent_pages = []
+
+    if filtered_pages:
+        now = datetime.now()
+        seven_days_ago = now - timedelta(days=7)
+
+        for page in filtered_pages:
+            # Calculate relative time for each page
+            relative_time, time_level = calculate_relative_time(page['last_visit_time'])
+            page['relative_time'] = relative_time
+            page['time_level'] = time_level
+
+            try:
+                last_visit = datetime.strptime(page['last_visit_time'], "%Y-%m-%d %H:%M:%S")
+                page['is_recent'] = last_visit >= seven_days_ago
+
+                if page['is_recent']:
+                    recent_pages.append(page)
+            except:
+                page['is_recent'] = False
+
+        # Sort recent pages: first by date (newest first), then by visit_count (descending)
+        # This ensures pages from the same day are sorted by visit count
+        recent_pages.sort(key=lambda x: (-int(x['last_visit_time'].replace('-', '').replace(':', '').replace(' ', '')), -x['visit_count']))
+
+        # Frequent pages = all filtered pages sorted by visit count
+        frequent_pages = sorted(filtered_pages, key=lambda x: x['visit_count'], reverse=True)
+
+        # Calculate heat levels for frequent pages
+        if frequent_pages:
+            visit_counts = [p['visit_count'] for p in frequent_pages]
+            max_visits = max(visit_counts)
+
+            sorted_counts = sorted(visit_counts, reverse=True)
+            p90 = sorted_counts[int(len(sorted_counts) * 0.1)] if len(sorted_counts) > 10 else max_visits
+            p70 = sorted_counts[int(len(sorted_counts) * 0.3)] if len(sorted_counts) > 3 else max_visits * 0.5
+            p40 = sorted_counts[int(len(sorted_counts) * 0.6)] if len(sorted_counts) > 1 else max_visits * 0.2
+
+            for page in frequent_pages:
+                count = page['visit_count']
+                if count >= p90:
+                    page['heat_level'] = 'extreme'
+                elif count >= p70:
+                    page['heat_level'] = 'high'
+                elif count >= p40:
+                    page['heat_level'] = 'medium'
+                else:
+                    page['heat_level'] = 'low'
+
+    # Group pages by domain
+    recent_groups = group_pages_by_domain(recent_pages)
+    frequent_groups = group_pages_by_domain(frequent_pages)
+
     # Get the script directory and find templates folder
     script_dir = Path(__file__).parent.parent
     template_dir = script_dir / "templates"
@@ -298,7 +539,8 @@ def generate_dashboard(pages, last_update_time, first_created_time, blacklist_pa
         last_update_time=last_update_time,
         first_created_time=first_created_time,
         total_pages=len(pages),
-        pages=pages,
+        recent_groups=recent_groups,
+        frequent_groups=frequent_groups,
         blacklist_patterns=blacklist_patterns
     )
 
@@ -390,38 +632,15 @@ Examples:
     # Step 4: Merge data
     merged_pages = merge_data(existing_pages, new_results)
 
-    # Step 5: Filter pages with detailed statistics
-    filtered_pages = []
-    filter_stats = {
-        'homepage': 0,
-        'local_file': 0,
-        'ip_address': 0,
-        'blacklisted': 0
-    }
-
-    for page in merged_pages:
-        should_remove, reason = should_filter(page['url'], blacklist_patterns)
-        if should_remove:
-            filter_stats[reason] += 1
-        else:
-            filtered_pages.append(page)
-
-    # Print filter statistics
-    total_filtered = sum(filter_stats.values())
-    print(f"Total pages: {len(filtered_pages)} (filtered out {total_filtered})")
-    if total_filtered > 0:
-        print(f"  - Homepages: {filter_stats['homepage']}")
-        print(f"  - Local files: {filter_stats['local_file']}")
-        print(f"  - IP addresses: {filter_stats['ip_address']}")
-        print(f"  - Blacklisted: {filter_stats['blacklisted']}")
-
-    # Step 6: Save data
-    earliest_visit_time = save_data(filtered_pages, earliest_visit_time)
+    # Step 5: Save all data (no filtering at save time)
+    # Filtering will be applied when generating dashboard
+    earliest_visit_time = save_data(merged_pages, earliest_visit_time)
     print(f"Data saved to {DATA_FILE}")
+    print(f"Total pages in database: {len(merged_pages)}")
 
-    # Step 7: Generate dashboard
+    # Step 6: Generate dashboard (filtering applied here)
     current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    generate_dashboard(filtered_pages, current_time, earliest_visit_time, blacklist_patterns)
+    generate_dashboard(merged_pages, current_time, earliest_visit_time, blacklist_patterns)
     print(f"Dashboard generated at {DASHBOARD_FILE}")
 
     # Step 7: Open dashboard

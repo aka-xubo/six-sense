@@ -1,9 +1,0 @@
-{
-  "pid": 62601,
-  "port": 20884,
-  "token": "5c09fc28-d66d-4414-9edb-4ad7f0dd9117",
-  "startedAt": "2026-05-16T02:34:53.246Z",
-  "serverPath": "/Users/apple/.claude/skills/gstack/browse/src/server.ts",
-  "mode": "launched",
-  "configHash": "303a7eeccc03078b"
-}
