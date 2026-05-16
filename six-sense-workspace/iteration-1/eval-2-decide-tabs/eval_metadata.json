@@ -1,0 +1,37 @@
+{
+  "eval_id": 2,
+  "eval_name": "decide-tabs",
+  "prompt": "I want to see which websites I visit the most so I can decide what tabs to keep open",
+  "assertions": [
+    {
+      "text": "Creates or updates ~/.six-sense/data.json file",
+      "type": "file_exists",
+      "target": "~/.six-sense/data.json"
+    },
+    {
+      "text": "Generates dashboard.html file",
+      "type": "file_exists",
+      "target": "~/.six-sense/dashboard.html"
+    },
+    {
+      "text": "data.json contains at least 10 entries (sufficient data for decision making)",
+      "type": "min_entries",
+      "target": "~/.six-sense/data.json",
+      "min_count": 10
+    },
+    {
+      "text": "Dashboard clearly shows visit counts for each page",
+      "type": "html_contains",
+      "target": "~/.six-sense/dashboard.html",
+      "pattern": "visit|次"
+    },
+    {
+      "text": "Performs incremental update if data.json exists, or 2-month scan if first run",
+      "type": "logic_check"
+    },
+    {
+      "text": "Successfully completes without errors",
+      "type": "no_errors"
+    }
+  ]
+}

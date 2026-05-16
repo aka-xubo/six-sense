@@ -1,0 +1,39 @@
+{
+  "eval_id": 1,
+  "eval_name": "frequently-visited",
+  "prompt": "Show me my frequently visited pages",
+  "assertions": [
+    {
+      "text": "Creates or updates ~/.six-sense/data.json file",
+      "type": "file_exists",
+      "target": "~/.six-sense/data.json"
+    },
+    {
+      "text": "Generates dashboard.html file",
+      "type": "file_exists",
+      "target": "~/.six-sense/dashboard.html"
+    },
+    {
+      "text": "data.json contains required fields (url, title, domain, favicon, visit_count, last_visit_time, tags)",
+      "type": "json_structure",
+      "target": "~/.six-sense/data.json"
+    },
+    {
+      "text": "dashboard.html displays last update timestamp",
+      "type": "html_contains",
+      "target": "~/.six-sense/dashboard.html",
+      "pattern": "Last update|最后更新"
+    },
+    {
+      "text": "Pages are sorted by visit_count in descending order",
+      "type": "data_sorted",
+      "target": "~/.six-sense/data.json",
+      "field": "visit_count",
+      "order": "desc"
+    },
+    {
+      "text": "Successfully opens dashboard in browser (no errors)",
+      "type": "no_errors"
+    }
+  ]
+}

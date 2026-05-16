@@ -1,0 +1,29 @@
+{
+  "eval_id": 4,
+  "eval_name": "chinese-query",
+  "prompt": "我要查网页",
+  "assertions": [
+    {
+      "text": "Correctly recognizes Chinese phrase and triggers the skill",
+      "type": "skill_triggered"
+    },
+    {
+      "text": "Creates or updates ~/.six-sense/data.json file",
+      "type": "file_exists",
+      "target": "~/.six-sense/data.json"
+    },
+    {
+      "text": "Generates dashboard.html file",
+      "type": "file_exists",
+      "target": "~/.six-sense/dashboard.html"
+    },
+    {
+      "text": "Performs same operations as English queries (no functionality difference)",
+      "type": "functional_equivalence"
+    },
+    {
+      "text": "Successfully completes without errors",
+      "type": "no_errors"
+    }
+  ]
+}

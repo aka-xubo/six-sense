@@ -1,0 +1,38 @@
+{
+  "eval_id": 3,
+  "eval_name": "update-insights",
+  "prompt": "Update my tab insights",
+  "assertions": [
+    {
+      "text": "Reads existing ~/.six-sense/data.json if it exists",
+      "type": "file_read",
+      "target": "~/.six-sense/data.json"
+    },
+    {
+      "text": "Queries browser history since last_update_time (incremental update)",
+      "type": "incremental_logic"
+    },
+    {
+      "text": "Merges new data with existing data (累加 visit_count)",
+      "type": "data_merge",
+      "target": "~/.six-sense/data.json"
+    },
+    {
+      "text": "Updates last_visit_time to newer timestamp",
+      "type": "timestamp_update"
+    },
+    {
+      "text": "Handles browser database lock by copying to temp location",
+      "type": "lock_handling"
+    },
+    {
+      "text": "Regenerates dashboard.html with updated data",
+      "type": "file_exists",
+      "target": "~/.six-sense/dashboard.html"
+    },
+    {
+      "text": "Successfully completes without errors",
+      "type": "no_errors"
+    }
+  ]
+}

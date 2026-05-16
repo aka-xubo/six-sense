@@ -1,0 +1,29 @@
+{
+  "skill_name": "six-sense",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Show me my frequently visited pages",
+      "expected_output": "Should extract browser history, create/update data.json with visit counts, generate HTML dashboard sorted by visit frequency, and open it in browser. Dashboard should show favicon, title, visit count, last visit time, domain, and full URL for each page.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "I want to see which websites I visit the most so I can decide what tabs to keep open",
+      "expected_output": "Should perform incremental update (if data.json exists) or full 2-month scan (if first run), merge data with cumulative visit counts, generate dashboard with clear visual hierarchy showing most-visited sites at top, and display last update timestamp.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Update my tab insights",
+      "expected_output": "Should read existing data.json, query browser history since last update, merge new visits with existing counts (累加 logic), update last_visit_time for each URL, regenerate dashboard.html, and open it. Should handle browser database lock by copying to temp location first.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "我要查网页",
+      "expected_output": "Should recognize this Chinese phrase ('I want to check web pages') and trigger the skill. Should perform the same operations: extract browser history, update data.json, generate dashboard, and open it. Tests that the skill triggers correctly with casual, non-English input.",
+      "files": []
+    }
+  ]
+}
