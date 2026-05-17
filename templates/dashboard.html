@@ -638,6 +638,180 @@
             color: white;
             border-color: #0066cc;
         }
+
+        .control-button.active {
+            background: #0066cc;
+            color: white;
+            border-color: #0066cc;
+        }
+
+        /* View mode styles */
+        .page-list[style*="display: none"] {
+            display: none !important;
+        }
+
+        .page-list[style*="display: block"] {
+            display: block !important;
+        }
+
+        /* Flat view styles - hide domain groups completely */
+        #recent-flat .domain-group,
+        #frequent-flat .domain-group {
+            border-bottom: none;
+        }
+
+        #recent-flat .domain-header,
+        #frequent-flat .domain-header {
+            display: none !important;
+        }
+
+        #recent-flat .domain-pages,
+        #frequent-flat .domain-pages {
+            display: block !important;
+        }
+
+        #recent-flat .page-item,
+        #frequent-flat .page-item {
+            padding-left: 30px;
+        }
+
+        /* Insights button and panel */
+        .insights-button {
+            padding: 4px 10px;
+            background: #f5f5f7;
+            border: 1px solid #e5e5e7;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #0066cc;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: 8px;
+        }
+
+        .insights-button:hover {
+            background: #0066cc;
+            color: white;
+            border-color: #0066cc;
+        }
+
+        .insights-button.active {
+            background: #0066cc;
+            color: white;
+        }
+
+        .insights-button.loading {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        .insights-panel {
+            display: none;
+            margin-top: 12px;
+            padding: 16px;
+            background: #f9f9fb;
+            border-left: 3px solid #0066cc;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .insights-panel.active {
+            display: block;
+            animation: slideDown 0.3s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .insights-loading {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #86868b;
+        }
+
+        .insights-loading .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #e5e5e7;
+            border-top-color: #0066cc;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .insights-content {
+            color: #1d1d1f;
+        }
+
+        .insights-row {
+            margin-bottom: 10px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .insights-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .insights-label {
+            font-weight: 600;
+            color: #0066cc;
+            min-width: 60px;
+        }
+
+        .insights-value {
+            flex: 1;
+            color: #1d1d1f;
+        }
+
+        .insights-keywords {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .insights-keyword {
+            padding: 3px 8px;
+            background: white;
+            border: 1px solid #e5e5e7;
+            border-radius: 12px;
+            font-size: 11px;
+            color: #1d1d1f;
+        }
+
+        .insights-cache-info {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e5e5e7;
+            font-size: 11px;
+            color: #86868b;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .insights-error {
+            color: #ff3b30;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
     </style>
 </head>
 <body>
@@ -701,35 +875,130 @@
             <!-- Recent Pages Tab -->
             <div class="tab-content active" id="recent-content">
                 <div class="group-controls">
+                    <button class="control-button" onclick="toggleViewMode('recent')">
+                        <span class="view-mode-text">平铺显示</span>
+                    </button>
                     <button class="control-button" onclick="expandAllGroups('recent')">展开全部</button>
                     <button class="control-button" onclick="collapseAllGroups('recent')">折叠全部</button>
                 </div>
-                <div class="page-list">
+
+                <!-- 分组视图 -->
+                <div class="page-list grouped-view" id="recent-list" style="display: block;">
                     {% for group in recent_groups %}
                     <div class="domain-group {% if loop.index > 3 %}collapsed{% endif %}" data-tab="recent">
                         <div class="domain-header" onclick="toggleGroup(this)">
                             <span class="domain-toggle">▼</span>
                             <img src="https://{{ group.domain }}/favicon.ico" alt="" class="domain-favicon" onerror="this.style.display='none'">
-                          <span class="domain-name">{{ group.domain }}</span>
+                            <span class="domain-name">{{ group.domain }}</span>
                             <span class="domain-count">{{ group.count }} 个页面</span>
                             <span class="domain-visits">{{ group.total_visits }} visits</span>
                         </div>
                         <div class="domain-pages">
                             {% for page in group.pages %}
-                            <div class="page-item" data-visit-count="{{ page.visit_count }}">
+                            <div class="page-item" data-visit-count="{{ page.visit_count }}" data-url="{{ page.url }}">
                                 <div class="page-header">
                                     <img src="{{ page.favicon }}" alt="" class="favicon" onerror="this.style.display='none'">
                                     <a href="{{ page.url }}" class="page-title" target="_blank">{{ page.title }}</a>
                                     <span class="visit-badge">{{ page.visit_count }} visits</span>
+                                    {% if page.insights %}
+                                    <button class="insights-button" onclick="toggleInsights(this)">
+                                        💡 Insights
+                                    </button>
+                                    {% endif %}
                                 </div>
                                 <div class="page-meta">
                                     <span>🌐 {{ page.domain }}</span>
-                                    <span class="time-badge time-{{ page.time_level }}">🕐 {{ page.relative_time }}</span>
+                                    <span class="timeadge time-{{ page.time_level }}">🕐 {{ page.relative_time }}</span>
                                 </div>
-                     <div class="page-url">{{ page.url }}</div>
+                                <div class="page-url">{{ page.url }}</div>
+                                {% if page.insights %}
+                                <div class="insights-panel">
+                                    <div class="insights-content">
+                                        {% if page.insights.summary %}
+                                        <div class="insights-row">
+                                            <span class="insights-label">📝 摘要:</span>
+                                            <span class="insights-value">{{ page.insights.summary }}</span>
+                                        </div>
+                                        {% endif %}
+                                        {% if page.insights.type %}
+                                        <div class="insights-row">
+                                            <span class="insights-label">🏷️ 类型:</span>
+                                            <span class="insights-value">{{ page.insights.type }}</span>
+                                        </div>
+                                        {% endif %}
+                                        {% if page.insights.keywords %}
+                                        <div class="insights-row">
+                                            <span class="insights-label">🔑 关键词:</span>
+                                            <div class="insights-keywords">
+                                                {% for keyword in page.insights.keywords %}
+                                                <span class="insights-keyword">{{ keyword }}</span>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                        {% endif %}
+                                        <div class="insights-cache-info">
+                                            💾 已缓存 - 7天内有效
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endif %}
                             </div>
                             {% endfor %}
                         </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- 平铺视图 -->
+                <div class="page-list" id="recent-flat" style="display: none;">
+                    {% for page in recent_pages %}
+                    <div class="page-item" data-visit-count="{{ page.visit_count }}" data-url="{{ page.url }}">
+                        <div class="page-header">
+                            <img src="{{ page.favicon }}" alt="" class="favicon" onerror="this.style.display='none'">
+                            <a href="{{ page.url }}" class="page-title" target="_blank">{{ page.title }}</a>
+                            <span class="visit-badge">{{ page.visit_count }} visits</span>
+                            {% if page.insights %}
+                            <button class="insights-button" onclick="toggleInsights(this)">
+                                💡 Insights
+                            </button>
+                            {% endif %}
+                        </div>
+                        <div class="page-meta">
+                            <span>🌐 {{ page.domain }}</span>
+                            <span class="time-badge time-{{ page.time_level }}">🕐 {{ page.relative_time }}</span>
+                        </div>
+                        <div class="page-url">{{ page.url }}</div>
+                        {% if page.insights %}
+                        <div class="insights-panel">
+                            <div class="insights-content">
+                                {% if page.insights.summary %}
+                                <div class="insights-row">
+                                    <span class="insights-label">📝 摘要:</span>
+                                    <span class="insights-value">{{ page.insights.summary }}</span>
+                                </div>
+                                {% endif %}
+                                {% if page.insights.type %}
+                                <div class="insights-row">
+                                    <span class="insights-label">🏷️ 类型:</span>
+                                    <span class="insights-value">{{ page.insights.type }}</span>
+                                </div>
+                                {% endif %}
+                                {% if page.insights.keywords %}
+                                <div class="insights-row">
+                                    <span class="insights-label">🔑 关键词:</span>
+                                    <div class="insights-keywords">
+                                        {% for keyword in page.insights.keywords %}
+                                        <span class="insights-keyword">{{ keyword }}</span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                {% endif %}
+                                <div class="insights-cache-info">
+                                    💾 已缓存 - 7天内有效
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
                     </div>
                     {% endfor %}
                 </div>
@@ -738,10 +1007,13 @@
             <!-- Frequent Pages Tab -->
             <div class="tab-content" id="frequent-content">
                 <div class="group-controls">
+                    <button class="control-button" onclick="toggleViewMode('frequent')">
+                        <span class="view-mode-text">平铺显示</span>
+                    </button>
                     <button class="control-button" onclick="expandAllGroups('frequent')">展开全部</button>
                     <button class="control-button" onclick="collapseAllGroups('frequent')">折叠全部</button>
                 </div>
-                <div class="page-list">
+                <div class="page-list" id="frequent-list">
                     {% for group in frequent_groups %}
                     <div class="domain-group {% if loop.index > 3 %}collapsed{% endif %}" data-tab="frequent">
                         <div class="domain-header" onclick="toggleGroup(this)">
@@ -753,7 +1025,7 @@
                         </div>
                         <div class="domain-pages">
                             {% for page in group.pages %}
-                            <div class="page-item heat-{{ page.heat_level }}" data-visit-count="{{ page.visit_count }}">
+                            <div class="page-item heat-{{ page.heat_level }}" data-visit-count="{{ page.visit_count }}" data-url="{{ page.url }}">
                                 <div class="page-header">
                                     <img src="{{ page.favicon }}" alt="" class="favicon" onerror="this.style.display='none'">
                                     <a href="{{ page.url }}" class="page-title" target="_blank">{{ page.title }}</a>
@@ -761,15 +1033,76 @@
                                     <span class="recent-activity">🔥 HOT</span>
                                     {% endif %}
                                     <span class="visit-badge">{{ page.visit_count }} visits</span>
+                                    <button class="insights-button" onclick="toggleInsights(this, '{{ page.url }}')">
+                                        💡 Insights
+                                    </button>
                                 </div>
                                 <div class="page-meta">
                                     <span>🌐 {{ page.domain }}</span>
                                     <span class="time-badge time-{{ page.time_level }}">🕐 {{ page.relative_time }}</span>
                                 </div>
                                 <div class="page-url">{{ page.url }}</div>
+                                <div class="insights-panel"></div>
                             </div>
                             {% endfor %}
                         </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- 平铺视图 -->
+                <div class="page-list" id="frequent-flat" style="display: none;">
+                    {% for page in frequent_pages %}
+                    <div class="page-item heat-{{ page.heat_level }}" data-visit-count="{{ page.visit_count }}" data-url="{{ page.url }}">
+                        <div class="page-header">
+                            <img src="{{ page.favicon }}" alt="" class="favicon" onerror="this.style.display='none'">
+                            <a href="{{ page.url }}" class="page-title" target="_blank">{{ page.title }}</a>
+                            {% if page.is_recent %}
+                            <span class="recent-activity">🔥 HOT</span>
+                            {% endif %}
+                            <span class="visit-badge">{{ page.visit_count }} visits</span>
+                            {% if page.insights %}
+                            <button class="insights-button" onclick="toggleInsights(this)">
+                                💡 Insights
+                            </button>
+                            {% endif %}
+                        </div>
+                        <div class="page-meta">
+                            <span>🌐 {{ page.domain }}</span>
+                            <span class="time-badge time-{{ page.time_level }}">🕐 {{ page.relative_time }}</span>
+                        </div>
+                        <div class="page-url">{{ page.url }}</div>
+                        {% if page.insights %}
+                        <div class="insights-panel">
+                            <div class="insights-content">
+                                {% if page.insights.summary %}
+                                <div class="insights-row">
+                                    <span class="insights-label">📝 摘要:</span>
+                                    <span class="insights-value">{{ page.insights.summary }}</span>
+                                </div>
+                                {% endif %}
+                                {% if page.insights.type %}
+                                <div class="insights-row">
+                                    <span class="insights-label">🏷️ 类型:</span>
+                                    <span class="insights-value">{{ page.insights.type }}</span>
+                                </div>
+                                {% endif %}
+                                {% if page.insights.keywords %}
+                                <div class="insights-row">
+                                    <span class="insights-label">🔑 关键词:</span>
+                                    <div class="insights-keywords">
+                                        {% for keyword in page.insights.keywords %}
+                                        <span class="insights-keyword">{{ keyword }}</span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                {% endif %}
+                                <div class="insights-cache-info">
+                                    💾 已缓存 - 7天内有效
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
                     </div>
                     {% endfor %}
                 </div>
@@ -806,14 +1139,46 @@
             group.classList.toggle('collapsed');
         }
 
+        function getViewElements(tab) {
+            const groupedId = tab === 'recent' ? 'recent-list' : 'frequent-list';
+            const flatId = tab === 'recent' ? 'recent-flat' : 'frequent-flat';
+            const content = document.getElementById(`${tab}-content`);
+            const groupedView = document.getElementById(groupedId);
+            const flatView = document.getElementById(flatId);
+            const viewButton = content.querySelector('.view-mode-text').closest('.control-button');
+
+            return { groupedView, flatView, viewButton };
+        }
+
+        function setViewMode(tab, mode) {
+            const { groupedView, flatView, viewButton } = getViewElements(tab);
+            const textSpan = viewButton.querySelector('.view-mode-text');
+            const isFlat = mode === 'flat';
+
+            groupedView.style.display = isFlat ? 'none' : 'block';
+            flatView.style.display = isFlat ? 'block' : 'none';
+            textSpan.textContent = isFlat ? '分组显示' : '平铺显示';
+            viewButton.classList.toggle('active', isFlat);
+        }
+
         function expandAllGroups(tab) {
+            setViewMode(tab, 'grouped');
             const groups = document.querySelectorAll(`.domain-group[data-tab="${tab}"]`);
             groups.forEach(group => group.classList.remove('collapsed'));
         }
 
         function collapseAllGroups(tab) {
+            setViewMode(tab, 'grouped');
             const groups = document.querySelectorAll(`.domain-group[data-tab="${tab}"]`);
             groups.forEach(group => group.classList.add('collapsed'));
+        }
+
+        // View mode toggle (flat vs grouped)
+        function toggleViewMode(tab) {
+            const { flatView } = getViewElements(tab);
+            const isFlat = flatView.style.display !== 'none';
+
+            setViewMode(tab, isFlat ? 'grouped' : 'flat');
         }
 
         // Tab switching
@@ -944,5 +1309,23 @@
                 }
             }
         });
+
+
+        // Insights toggle functionality (simple expand/collapse)
+        function toggleInsights(button) {
+            const pageItem = button.closest('.page-item');
+            const panel = pageItem.querySelector('.insights-panel');
+
+            if (panel.classList.contains('active')) {
+                // Collapse
+                panel.classList.remove('active');
+                button.classList.remove('active');
+            } else {
+                // Expand
+                panel.classList.add('active');
+                button.classList.add('active');
+            }
+        }
     </script>
-</body></html></html>
+</body>
+</html>

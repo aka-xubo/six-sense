@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Six Sense - Browser Insights</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #f5f5f7;
+            color: #1d1d1f;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        header {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .header-left {
+            flex: 1;
+        }
+
+        .header-right {
+            margin-left: 40px;
+            min-width: auto;
+        }
+
+        .blacklist-button {
+            padding: 8px 16px;
+            background: #f5f5f7;
+            border: 1px solid #e5e5e7;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #1d1d1f;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .blacklist-button:hover {
+            background: #e5e5e7;
+            border-color: #d1d1d6;
+        }
+
+        .blacklist-count {
+            display: inline-block;
+            padding: 2px 6px;
+            background: #ff6b35;
+            color: white;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        /* Blacklist modal */
+        .blacklist-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .blacklist-modal.active {
+            display: flex;
+        }
+
+        .blacklist-modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .blacklist-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .blacklist-modal-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1d1d1f;
+        }
+
+        .blacklist-modal-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #f5f5f7;
+            border: none;
+            font-size: 20px;
+            color: #86868b;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .blacklist-modal-close:hover {
+            background: #e5e5e7;
+            color: #1d1d1f;
+        }
+
+        .blacklist-modal-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .blacklist-modal-list li {
+            padding: 12px 16px;
+            background: #f5f5f7;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 13px;
+            color: #1d1d1f;
+            word-break: break-all;
+        }
+
+        .blacklist-modal-list li:last-child {
+            margin-bottom: 0;
+        }
+
+        .blacklist-box {
+            background: #f5f5f7;
+            padding: 12px 15px;
+            border-radius: 8px;
+            font-size: 13px;
+            display: none;
+        }
+
+        .blacklist-box h3 {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #1d1d1f;
+        }
+
+        .blacklist-box ul {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .blacklist-box li {
+            padding: 2px 0;
+            color: #86868b;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        .blacklist-box .empty {
+            color: #86868b;
+            font-style: italic;
+        }
+
+        h1 {
+            font-size: 32px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .meta {
+            color: #86868b;
+            font-size: 14px;
+        }
+
+        .page-list {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .page-item {
+            padding: 20px 30px;
+            border-bottom: 1px solid #f5f5f7;
+            transition: all 0.2s;
+        }
+
+        .page-item:hover {
+            background: #f5f5f7;
+            transform: translateX(4px);
+        }
+
+        .page-item:last-child {
+            border-bottom: none;
+        }
+
+        /* Heat levels based on visit count */
+        .page-item.heat-extreme {
+            background: linear-gradient(90deg, rgba(0, 102, 204, 0.08) 0%, transparent 100%);
+            border-left: 4px solid #0066cc;
+        }
+
+        .page-item.heat-high {
+            background: linear-gradient(90deg, rgba(0, 102, 204, 0.05) 0%, transparent 100%);
+            border-left: 3px solid #0066cc;
+        }
+
+        .page-item.heat-medium {
+            border-left: 2px solid #86868b;
+        }
+
+        .page-item.heat-low {
+            opacity: 0.85;
+        }
+
+        .page-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .favicon {
+            flex-shrink: 0;
+            transition: transform 0.2s;
+        }
+
+        /* Favicon size based on heat */
+        .heat-extreme .favicon {
+            width: 28px;
+            height: 28px;
+        }
+
+        .heat-high .favicon {
+            width: 26px;
+            height: 26px;
+        }
+
+        .heat-medium .favicon,
+        .heat-low .favicon {
+            width: 24px;
+            height: 24px;
+        }
+
+        .page-title {
+            font-weight: 500;
+            color: #0066cc;
+            text-decoration: none;
+            flex: 1;
+            transition: all 0.2s;
+        }
+
+        /* Title size based on heat */
+        .heat-extreme .page-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #0051a8;
+        }
+
+        .heat-high .page-title {
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .heat-medium .page-title {
+            font-size: 16px;
+        }
+
+        .heat-low .page-title {
+            font-size: 15px;
+            color: #0066cc;
+        }
+
+        .page-title:hover {
+            text-decoration: underline;
+        }
+
+        .visit-badge {
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        /* Badge color based on heat */
+        .heat-extreme .visit-badge {
+            background: linear-gradient(135deg, #0066cc 0%, #0051a8 100%);
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(0, 102, 204, 0.3);
+        }
+
+        .heat-high .visit-badge {
+            background: #0066cc;
+            font-size: 13px;
+        }
+
+        .heat-medium .visit-badge {
+            background: #5a9fd4;
+        }
+
+        .heat-low .visit-badge {
+            background: #86868b;
+        }
+
+        /* Recent activity indicator */
+        .recent-activity {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: 8px;
+            font-size: 12px;
+            color: #ff6b35;
+            font-weight: 600;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .page-meta {
+            display: flex;
+            gap: 20px;
+            font-size: 13px;
+            color: #86868b;
+            margin-left: 36px;
+        }
+
+        /* Time badge styles */
+        .time-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        /* Time colors based on recency */
+        .time-today {
+            background: #ff6b35;
+            color: white;
+        }
+
+        .time-yesterday {
+            background: #ffa500;
+            color: white;
+        }
+
+        .time-week {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .time-month {
+            background: #2196F3;
+            color: white;
+        }
+
+        .time-old {
+            background: #e5e5e7;
+            color: #86868b;
+        }
+
+        .page-url {
+            font-size: 12px;
+            color: #86868b;
+            margin-left: 36px;
+            margin-top: 4px;
+            word-break: break-all;
+        }
+
+        /* Search box styles */
+        .search-container {
+            background: white;
+            padding: 20px 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 12px 20px;
+            font-size: 16px;
+            border: 2px solid #e5e5e7;
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.2s;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        .search-box:focus {
+            border-color: #0066cc;
+        }
+
+        .search-box::placeholder {
+            color: #86868b;
+        }
+
+        .search-stats {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #86868b;
+        }
+
+        /* Highlight matched text */
+        .highlight {
+            background-color: #ffeb3b;
+            font-weight: 600;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+
+        /* Hidden items */
+        .page-item.hidden {
+            display: none;
+        }
+
+        /* Tab navigation */
+        .tab-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .tab-nav {
+            display: flex;
+            border-bottom: 2px solid #f5f5f7;
+            background: #fafafa;
+        }
+
+        .tab-button {
+            flex: 1;
+            padding: 16px 30px;
+            background: none;
+            border: none;
+            font-size: 16px;
+            font-weight: 500;
+            color: #86868b;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-bottom: 3px solid transparent;
+            position: relative;
+        }
+
+        .tab-button:hover {
+            background: #f5f5f7;
+            color: #1d1d1f;
+        }
+
+        .tab-button.active {
+            color: #0066cc;
+            background: white;
+            border-bottom-color: #0066cc;
+        }
+
+        .tab-button .tab-count {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 2px 8px;
+            background: #e5e5e7;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .tab-button.active .tab-count {
+            background: #0066cc;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .page-list {
+            background: white;
+            border-radius: 0 0 12px 12px;
+            overflow: hidden;
+        }
+
+        /* Recent tab specific styles */
+        #recent-tab.active {
+            color: #ff6b35;
+            border-bottom-color: #ff6b35;
+        }
+
+        #recent-tab.active .tab-count {
+            background: #ff6b35;
+            color: white;
+        }
+
+        #recent-content .page-item {
+            border-left: 3px solid #ff6b35;
+        }
+
+        #recent-content .visit-badge {
+            background: #ff6b35;
+        }
+
+        /* Domain group styles */
+        .domain-group {
+            border-bottom: 1px solid #f5f5f7;
+        }
+
+        .domain-group:last-child {
+            border-bottom: none;
+        }
+
+        .domain-header {
+            padding: 16px 30px;
+            background: #fafafa;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: background 0.2s;
+            user-select: none;
+        }
+
+        .domain-header:hover {
+            background: #f0f0f0;
+        }
+
+        .domain-toggle {
+            font-size: 14px;
+            color: #86868b;
+            transition: transform 0.2s;
+        }
+
+        .domain-group.collapsed .domain-toggle {
+            transform: rotate(-90deg);
+        }
+
+        .domain-favicon {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+        }
+
+        .domain-name {
+            flex: 1;
+            font-size: 15px;
+            font-weight: 600;
+            color: #1d1d1f;
+        }
+
+        .domain-count {
+            padding: 3px 10px;
+            background: #e5e5e7;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #1d1d1f;
+        }
+
+        .domain-visits {
+            font-size: 13px;
+            color: #86868b;
+        }
+
+        .domain-pages {
+            display: block;
+        }
+
+        .domain-group.collapsed .domain-pages {
+            display: none;
+        }
+
+        .domain-group .page-item {
+            border-left: none;
+            padding-left: 50px;
+        }
+
+        /* Expand/collapse all button */
+        .group-controls {
+            padding: 12px 30px;
+            background: #fafafa;
+            border-bottom: 1px solid #f5f5f7;
+            display: flex;
+            gap: 10px;
+        }
+
+        .control-button {
+            padding: 6px 12px;
+            background: white;
+            border: 1px solid #e5e5e7;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #1d1d1f;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .control-button:hover {
+            background: #0066cc;
+            color: white;
+            border-color: #0066cc;
+        }
+
+        /* Insights button and panel */
+        .insights-button {
+            padding: 4px 10px;
+            background: #f5f5f7;
+            border: 1px solid #e5e5e7;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #0066cc;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: 8px;
+        }
+
+        .insights-button:hover {
+            background: #0066cc;
+            color: white;
+            border-color: #0066cc;
+        }
+
+        .insights-button.active {
+            background: #0066cc;
+            color: white;
+        }
+
+        .insights-button.loading {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        .insights-panel {
+            display: none;
+            margin-top: 12px;
+            padding: 16px;
+            background: #f9f9fb;
+            border-left: 3px solid #0066cc;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .insights-panel.active {
+            display: block;
+            animation: slideDown 0.3s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .insights-loading {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #86868b;
+        }
+
+        .insights-loading .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #e5e5e7;
+            border-top-color: #0066cc;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .insights-content {
+            color: #1d1d1f;
+        }
+
+        .insights-row {
+            margin-bottom: 10px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .insights-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .insights-label {
+            font-weight: 600;
+            color: #0066cc;
+            min-width: 60px;
+        }
+
+        .insights-value {
+            flex: 1;
+            color: #1d1d1f;
+        }
+
+        .insights-keywords {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .insights-keyword {
+            padding: 3px 8px;
+            background: white;
+            border: 1px solid #e5e5e7;
+            border-radius: 12px;
+            font-size: 11px;
+            color: #1d1d1f;
+        }
+
+        .insights-cache-info {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e5e5e7;
+            font-size: 11px;
+            color: #86868b;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .insights-error {
+            color: #ff3b30;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-left">
+                <h1>Six Sense - Browser Insights</h1>
+                <div class="meta">
+                    {% if first_created_time %}
+                    Data from: {{ first_created_time.split(' ')[0] }} |
+                    {% endif %}
+                    Last update: {{ last_update_time }} | Total pages: {{ total_pages }}
+                </div>
+            </div>
+            <div class="header-right">
+                <button class="blacklist-button" onclick="toggleBlacklistModal()">
+                    🚫 Blacklist
+                    <span class="blacklist-count">{{ blacklist_patterns|length }}</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Blacklist Modal -->
+        <div class="blacklist-modal" id="blacklistModal" onclick="closeBlacklistModal(event)">
+            <div class="blacklist-modal-content" onclick="event.stopPropagation()">
+                <div class="blacklist-modal-header">
+                    <div class="blacklist-modal-title">🚫 Blacklist Rules</div>
+                    <button class="blacklist-modal-close" onclick="toggleBlacklistModal()">×</button>
+                </div>
+                {% if blacklist_patterns %}
+                <ul class="blacklist-modal-list">
+                    {% for pattern in blacklist_patterns %}
+                    <li>{{ pattern }}</li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div style="color: #86868b; text-align: center; padding: 20px;">No blacklist rules</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="search-container">
+            <input type="text" id="search" class="search-box" placeholder="🔍 搜索标题、域名或 URL..." autocomplete="off">
+            <div class="search-stats">
+                显示 <span id="visible-count">{{ frequent_groups|map(attribute='count')|sum }}</span> / {{ frequent_groups|map(attribute='count')|sum }} 个页面
+            </div>
+        </div>
+
+        <div class="tab-container">
+            <div class="tab-nav">
+                <button class="tab-button active" id="recent-tab" data-tab="recent">
+                    🔥 最近7天
+                    <span class="tab-count">{{ recent_groups|map(attribute='count')|sum }}</span>
+                </button>
+                <button class="tab-button" id="frequent-tab" data-tab="frequent">
+                    ⭐ 常用页面
+                    <span class="tab-count">{{ frequent_groups|map(attribute='count')|sum }}</span>
+                </button>
+            </div>
+
+            <!-- Recent Pages Tab -->
+            <div class="tab-content active" id="recent-content">
+                <div class="group-controls">
+                    <button class="control-button" onclick="expandAllGroups('recent')">展开全部</button>
+                    <button class="control-button" onclick="collapseAllGroups('recent')">折叠全部</button>
+                </div>
+                <div class="page-list">
+                    {% for group in recent_groups %}
+                    <div class="domain-group {% if loop.index > 3 %}collapsed{% endif %}" data-tab="recent">
+                        <div class="domain-header" onclick="toggleGroup(this)">
+                            <span class="domain-toggle">▼</span>
+                            <img src="https://{{ group.domain }}/favicon.ico" alt="" class="domain-favicon" onerror="this.style.display='none'">
+                          <span class="domain-name">{{ group.domain }}</span>
+                            <span class="domain-count">{{ group.count }} 个页面</span>
+                            <span class="domain-visits">{{ group.total_visits }} visits</span>
+                        </div>
+                        <div class="domain-pages">
+                            {% for page in group.pages %}
+                            <div class="page-item" data-visit-count="{{ page.visit_count }}" data-url="{{ page.url }}">
+                                <div class="page-header">
+                                    <img src="{{ page.favicon }}" alt="" class="favicon" onerror="this.style.display='none'">
+                                    <a href="{{ page.url }}" class="page-title" target="_blank">{{ page.title }}</a>
+                                    <span class="visit-badge">{{ page.visit_count }} visits</span>
+                                    <button class="insights-button" onclick="toggleInsights(this, '{{ page.url }}')">
+                                        💡 Insights
+                                    </button>
+                                </div>
+                                <div class="page-meta">
+                                    <span>🌐 {{ page.domain }}</span>
+                                    <span class="time-badge time-{{ page.time_level }}">🕐 {{ page.relative_time }}</span>
+                                </div>
+                                <div class="page-url">{{ page.url }}</div>
+                                {% if page.insights %}
+                                <div class="insights-panel">
+                                    <div class="insights-content">
+                                        {% if page.insights.summary %}
+                                        <div class="insights-row">
+                                            <span class="insights-label">📝 摘要:</span>
+                                            <span class="insights-value">{{ page.insights.summary }}</span>
+                                        </div>
+                                        {% endif %}
+                                        {% if page.insights.type %}
+                                        <div class="insights-row">
+                                            <span class="insights-label">🏷️ 类型:</span>
+                                            <span class="insights-value">{{ page.insights.type }}</span>
+                                        </div>
+                                        {% endif %}
+                                        {% if page.insights.keywords %}
+                                        <div class="insights-row">
+                                            <span class="insights-label">🔑 关键词:</span>
+                                            <div class="insights-keywords">
+                                                {% for keyword in page.insights.keywords %}
+                                                <span class="insights-keyword">{{ keyword }}</span>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                        {% endif %}
+                                        <div class="insights-cache-info">
+                                            💾 已缓存 - 7天内有效
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Frequent Pages Tab -->
+            <div class="tab-content" id="frequent-content">
+                <div class="group-controls">
+                    <button class="control-button" onclick="expandAllGroups('frequent')">展开全部</button>
+                    <button class="control-button" onclick="collapseAllGroups('frequent')">折叠全部</button>
+                </div>
+                <div class="page-list">
+                    {% for group in frequent_groups %}
+                    <div class="domain-group {% if loop.index > 3 %}collapsed{% endif %}" data-tab="frequent">
+                        <div class="domain-header" onclick="toggleGroup(this)">
+                            <span class="domain-toggle">▼</span>
+                            <img src="https://{{ group.domain }}/favicon.ico" alt="" class="domain-favicon" onerror="this.style.display='none'">
+                            <span class="domain-name">{{ group.domain }}</span>
+                            <span class="domain-count">{{ group.count }} 个页面</span>
+                            <span class="domain-visits">{{ group.total_visits }} visits</span>
+                        </div>
+                        <div class="domain-pages">
+                            {% for page in group.pages %}
+                            <div class="page-item heat-{{ page.heat_level }}" data-visit-count="{{ page.visit_count }}" data-url="{{ page.url }}">
+                                <div class="page-header">
+                                    <img src="{{ page.favicon }}" alt="" class="favicon" onerror="this.style.display='none'">
+                                    <a href="{{ page.url }}" class="page-title" target="_blank">{{ page.title }}</a>
+                                    {% if page.is_recent %}
+                                    <span class="recent-activity">🔥 HOT</span>
+                                    {% endif %}
+                                    <span class="visit-badge">{{ page.visit_count }} visits</span>
+                                    <button class="insights-button" onclick="toggleInsights(this, '{{ page.url }}')">
+                                        💡 Insights
+                                    </button>
+                                </div>
+                                <div class="page-meta">
+                                    <span>🌐 {{ page.domain }}</span>
+                                    <span class="time-badge time-{{ page.time_level }}">🕐 {{ page.relative_time }}</span>
+                                </div>
+                                <div class="page-url">{{ page.url }}</div>
+                                <div class="insights-panel"></div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Blacklist modal control
+        function toggleBlacklistModal() {
+            const modal = document.getElementById('blacklistModal');
+            modal.classList.toggle('active');
+        }
+
+        function closeBlacklistModal(event) {
+            if (event.target.id === 'blacklistModal') {
+                toggleBlacklistModal();
+            }
+        }
+
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('blacklistModal');
+                if (modal.classList.contains('active')) {
+                    toggleBlacklistModal();
+                }
+            }
+        });
+
+        // Domain group toggle
+        function toggleGroup(header) {
+            const group = header.parentElement;
+            group.classList.toggle('collapsed');
+        }
+
+        function expandAllGroups(tab) {
+            const groups = document.querySelectorAll(`.domain-group[data-tab="${tab}"]`);
+            groups.forEach(group => group.classList.remove('collapsed'));
+        }
+
+        function collapseAllGroups(tab) {
+            const groups = document.querySelectorAll(`.domain-group[data-tab="${tab}"]`);
+            groups.forEach(group => group.classList.add('collapsed'));
+        }
+
+        // Tab switching
+        const tabButtons = document.querySelectorAll('.tab-button');
+        const tabContents = document.querySelectorAll('.tab-content');
+
+        tabButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const tabName = button.dataset.tab;
+
+                // Remove active class from all tabs
+                tabButtons.forEach(btn => btn.classList.remove('active'));
+                tabContents.forEach(content => content.classList.remove('active'));
+
+                // Add active class to clicked tab
+                button.classList.add('active');
+                document.getElementById(`${tabName}-content`).classList.add('active');
+            });
+        });
+
+        // Search functionality
+        const searchInput = document.getElementById('search');
+        const visibleCount = document.getElementById('visible-count');
+        const totalPages = {{ frequent_groups|map(attribute='count')|sum }};
+
+        // Get all page items from both tabs
+        const allPageItems = document.querySelectorAll('.page-item');
+
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Highlight matched text
+        function highlightText(text, query) {
+            if (!query) return escapeHtml(text);
+
+            const escapedText = escapeHtml(text);
+            const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+            return escapedText.replace(regex, '<span class="highlight">$1</span>');
+        }
+
+        // Store original content for each page item
+        const originalContent = Array.from(allPageItems).map(item => ({
+            title: item.querySelector('.page-title').textContent,
+            domain: item.querySelector('.page-meta span:first-child').textContent,
+            url: item.querySelector('.page-url').textContent
+        }));
+
+        // Search handler
+        searchInput.addEventListener('input', function() {
+            const query = this.value.trim().toLowerCase();
+            let visibleItems = 0;
+
+            // If searching, expand all groups
+            if (query) {
+                document.querySelectorAll('.domain-group').forEach(group => {
+                    group.classList.remove('collapsed');
+                });
+            }
+
+            allPageItems.forEach((item, index) => {
+                const original = originalContent[index];
+                const title = original.title.toLowerCase();
+                const domain = original.domain.toLowerCase();
+                const url = original.url.toLowerCase();
+
+                // Check if query matches any field
+                const matches = title.includes(query) || domain.includes(query) || url.includes(query);
+
+                if (matches) {
+                    item.classList.remove('hidden');
+                    visibleItems++;
+
+                    // Highlight matched text
+                    if (query) {
+                        const titleElement = item.querySelector('.page-title');
+                        const domainElement = item.querySelector('.page-meta span:first-child');
+                        const urlElement = item.querySelector('.page-url');
+
+                        titleElement.innerHTML = highlightText(original.title, query);
+                        domainElement.innerHTML = '🌐 ' + highlightText(original.domain.replace('🌐 ', ''), query);
+                        urlElement.innerHTML = highlightText(original.url, query);
+                    } else {
+                        // Restore original content
+                        const titleElement = item.querySelector('.page-title');
+                        const domainElement = item.querySelector('.page-meta span:first-child');
+                        const urlElement = item.querySelector('.page-url');
+
+                        titleElement.textContent = original.title;
+                        domainElement.textContent = original.domain;
+                        urlElement.textContent = original.url;
+                    }
+                } else {
+                    item.classList.add('hidden');
+                }
+            });
+
+            // Hide groups with no visible pages
+            document.querySelectorAll('.domain-group').forEach(group => {
+                const visiblePages = group.querySelectorAll('.page-item:not(.hidden)');
+                if (visiblePages.length === 0) {
+                    group.style.display = 'none';
+                } else {
+                    group.style.display = 'block';
+                }
+            });
+
+            // Update visible count
+            visibleCount.textContent = visibleItems;
+        });
+
+        // Focus search box on '/' key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === '/' && document.activeElement !== searchInput) {
+                e.preventDefault();
+                searchInput.focus();
+            }
+
+            // Tab switching with keyboard: 1 for recent, 2 for frequent
+            if (document.activeElement !== searchInput) {
+                if (e.key === '1') {
+                    document.getElementById('recent-tab').click();
+                } else if (e.key === '2') {
+                    document.getElementById('frequent-tab').click();
+                }
+            }
+        });
+
+        // Insights functionality
+        const insightsCache = new Map();
+
+        async function toggleInsights(button, url) {
+            const pageItem = button.closest('.page-item');
+            const panel = pageItem.querySelector('.insights-panel');
+            const isActive = panel.classList.contains('active');
+
+            // If already open, close it
+            if (isActive) {
+                panel.classList.remove('active');
+                button.classList.remove('active');
+                return;
+            }
+
+            // Open panel and show loading state
+            panel.classList.add('active');
+            button.classList.add('active', 'loading');
+            panel.innerHTML = `
+                <div class="insights-loading">
+                    <div class="spinner"></div>
+                    <span>正在分析页面内容...</span>
+                </div>
+            `;
+
+            try {
+                // Check cache first
+                if (insightsCache.has(url)) {
+                    const cached = insightsCache.get(url);
+                    displayInsights(panel, cached, true);
+                    button.classList.remove('loading');
+                    return;
+                }
+
+                // Call AI Agent to analyze the page
+                // This is a placeholder - the actual implementation will be handled by the AI Agent
+                // The agent will need to:
+                // 1. Use WebFetch or browse tool to get page content
+                // 2. Analyze the content and generate insights
+                // 3. Call the insights_analyzer.py to save the result
+
+                // For now, show a message that AI analysis is needed
+                const insights = await requestAIAnalysis(url);
+
+                // Cache the result
+                insightsCache.set(url, insights);
+
+                // Display insights
+                displayInsights(panel, insights, false);
+                button.classList.remove('loading');
+
+            } catch (error) {
+                panel.innerHTML = `
+                    <div class="insights-error">
+                        ⚠️ 分析失败: ${error.message}
+                    </div>
+                `;
+                button.classList.remove('loading');
+            }
+        }
+
+        async function requestAIAnalysis(url) {
+            // This function will be called by the AI Agent
+            // The agent should:
+            // 1. Fetch the page content using WebFetch or browse
+            // 2. Analyze the content
+            // 3. Return structured insights
+
+            // Placeholder implementation - shows what the AI should provide
+            return new Promise((resolve, reject) => {
+                // In real implementation, this would trigger AI Agent analysis
+                // For now, show a message that manual analysis is needed
+                setTimeout(() => {
+                    resolve({
+                        summary: "需要 AI Agent 分析此页面。请在聊天中说：'分析这个页面的内容'",
+                        type: "待分析",
+                        keywords: ["需要", "AI", "分析"],
+                        metadata: {
+                            note: "点击 Insights 按钮后，请告诉 AI Agent 分析此 URL"
+                        }
+                    });
+                }, 1000);
+            });
+        }
+
+        function displayInsights(panel, insights, isCached) {
+            let html = '<div class="insights-content">';
+
+            // Summary
+            if (insights.summary) {
+                html += `
+                    <div class="insights-row">
+                        <span class="insights-label">📝 摘要:</span>
+                        <span class="insights-value">${escapeHtml(insights.summary)}</span>
+                    </div>
+                `;
+            }
+
+            // Type
+            if (insights.type) {
+                html += `
+                    <div class="insights-row">
+                        <span class="insights-label">🏷️ 类型:</span>
+                        <span class="insights-value">${escapeHtml(insights.type)}</span>
+                    </div>
+                `;
+            }
+
+            // Keywords
+            if (insights.keywords && insights.keywords.length > 0) {
+                html += `
+                    <div class="insights-row">
+                        <span class="insights-label">🔑 关键词:</span>
+                        <div class="insights-keywords">
+                            ${insights.keywords.map(kw => `<span class="insights-keyword">${escapeHtml(kw)}</span>`).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Metadata
+            if (insights.metadata) {
+                for (const [key, value] of Object.entries(insights.metadata)) {
+                    html += `
+                        <div class="insights-row">
+                            <span class="insights-label">${escapeHtml(key)}:</span>
+                            <span class="insights-value">${escapeHtml(String(value))}</span>
+                        </div>
+                    `;
+                }
+            }
+
+            // Cache info
+            if (isCached) {
+                html += `
+                    <div class="insights-cache-info">
+                        💾 已缓存 - 下次打开立即显示 (7天内有效)
+                    </div>
+                `;
+            }
+
+            html += '</div>';
+            panel.innerHTML = html;
+        }
+
+        // API endpoint for AI Agent to save insights
+        // The AI Agent should call this after analyzing a page
+        window.saveInsights = function(url, insights) {
+            insightsCache.set(url, insights);
+
+            // Update the display if the panel is currently open
+            const pageItem = document.querySelector(`.page-item[data-url="${url}"]`);
+            if (pageItem) {
+                const panel = pageItem.querySelector('.insights-panel');
+                if (panel.classList.contains('active')) {
+                    displayInsights(panel, insights, true);
+                }
+            }
+
+            console.log('Insights saved for:', url);
+            return { status: 'saved', url: url };
+        };
+    </script>
+</body>
+</html>

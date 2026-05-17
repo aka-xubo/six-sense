@@ -11,10 +11,11 @@ import sqlite3
 import shutil
 import re
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 from jinja2 import Environment, FileSystemLoader
+from insights_analyzer import InsightsCache
 
 # Configuration
 DATA_DIR = Path.home() / ".six-sense"
@@ -460,7 +461,7 @@ def group_pages_by_domain(pages):
     return grouped
 
 
-def generate_dashboard(pages, last_update_time, first_created_time, blacklist_patterns):
+def generate_dashboard(pages, last_update_time, first_created_time, blacklist_patterns, insights_cache=None):
     """Generate HTML dashboard using Jinja2 template"""
     from datetime import datetime, timedelta
 
@@ -469,6 +470,11 @@ def generate_dashboard(pages, last_update_time, first_created_time, blacklist_pa
     for page in pages:
         should_remove, reason = should_filter(page['url'], blacklist_patterns)
         if not should_remove:
+            # Add insights if available
+            if insights_cache:
+                cached_insights = insights_cache.get(page['url'])
+                if cached_insights:
+                    page['insights'] = cached_insights
             filtered_pages.append(page)
 
     # Split pages into two lists: recent (last 7 days) and frequent (all time)
@@ -541,6 +547,8 @@ def generate_dashboard(pages, last_update_time, first_created_time, blacklist_pa
         total_pages=len(pages),
         recent_groups=recent_groups,
         frequent_groups=frequent_groups,
+        recent_pages=recent_pages,  # 平铺数据：按时间+次数排序
+        frequent_pages=frequent_pages,  # 平铺数据：按访问次数排序
         blacklist_patterns=blacklist_patterns
     )
 
@@ -552,6 +560,76 @@ def generate_dashboard(pages, last_update_time, first_created_time, blacklist_pa
 def open_dashboard():
     """Open dashboard in default browser"""
     os.system(f'open "{DASHBOARD_FILE}"')
+
+
+def get_recent_pages_for_analysis(pages, days=2, max_days=2):
+    """
+    Get pages from the last N days that need insights analysis
+
+    SAFETY: Always limited to max 2 days to prevent analyzing too many pages
+
+    Args:
+        pages: List of page dicts
+        days: Number of days requested by user (will be capped at max_days)
+        max_days: Maximum allowed days (default: 2, hard limit)
+
+    Returns:
+        List of pages that need analysis
+    """
+    from datetime import datetime, timedelta
+
+    # Safety: Cap at max_days regardless of user input
+    if days > max_days:
+        print(f"⚠️  安全限制：最多只能分析最近 {max_days} 天的页面（用户请求了 {days} 天）")
+        days = max_days
+
+    cutoff_time = datetime.now() - timedelta(days=days)
+    recent_pages = []
+
+    for page in pages:
+        try:
+            last_visit = datetime.strptime(page['last_visit_time'], "%Y-%m-%d %H:%M:%S")
+            if last_visit >= cutoff_time:
+                recent_pages.append(page)
+        except:
+            continue
+
+    # Sort by visit count (analyze most visited first)
+    recent_pages.sort(key=lambda x: x['visit_count'], reverse=True)
+
+    return recent_pages
+
+
+def analyze_pages_with_ai(pages_to_analyze):
+    """
+    Placeholder function for AI analysis
+    This should be called by the AI Agent to analyze pages
+
+    The AI Agent should:
+    1. For each page URL, use WebFetch to get content
+    2. Generate insights (summary, keywords, type)
+    3. Return structured insights dict
+
+    Args:
+        pages_to_analyze: List of page dicts with 'url' field
+
+    Returns:
+        Dict mapping URL -> insights
+    """
+    print(f"\n🤖 需要分析 {len(pages_to_analyze)} 个页面")
+    print("=" * 60)
+
+    for i, page in enumerate(pages_to_analyze, 1):
+        print(f"{i}. {page['title']}")
+        print(f"   URL: {page['url']}")
+        print(f"   访问次数: {page['visit_count']}")
+
+    print("=" * 60)
+    print("\n💡 AI Agent 将自动分析这些页面...")
+    print("   每个页面将生成：摘要、关键词、页面类型等信息\n")
+
+    # Return empty dict - actual analysis will be done by AI Agent
+    return {}
 
 
 def main():
@@ -572,12 +650,21 @@ Examples:
   python3 six_sense.py --rebuild --months 6
   python3 six_sense.py --rebuild --months 12
   python3 six_sense.py --rebuild --months all
+
+  # Analyze recent pages (last 1-2 days)
+  python3 six_sense.py --analyze-recent
         """
     )
     parser.add_argument('--rebuild', action='store_true',
                         help='Rebuild database from scratch (clears existing data)')
     parser.add_argument('--months', type=str, default=str(DEFAULT_MONTHS),
                         help='Time range to scan: 2, 3, 6, 12, 24, or "all" (default: 2)')
+    parser.add_argument('--analyze-recent', action='store_true',
+                        help='Analyze recent pages (last 1-2 days) with AI')
+    parser.add_argument('--analyze-days', type=int, default=2,
+                        help='Number of days to analyze (default: 2)')
+    parser.add_argument('--list-only', action='store_true',
+                        help='Only list pages to analyze, do not generate dashboard')
 
     args = parser.parse_args()
 
@@ -638,12 +725,36 @@ Examples:
     print(f"Data saved to {DATA_FILE}")
     print(f"Total pages in database: {len(merged_pages)}")
 
-    # Step 6: Generate dashboard (filtering applied here)
+    # Step 6: Analyze recent pages ONLY if explicitly requested
+    insights_cache = InsightsCache()
+
+    if args.analyze_recent:
+        print(f"\n📊 分析最近 {args.analyze_days} 天的页面...")
+        pages_to_analyze = get_recent_pages_for_analysis(merged_pages, args.analyze_days)
+
+        if pages_to_analyze:
+            # This will be handled by AI Agent
+            analyze_pages_with_ai(pages_to_analyze)
+
+            # If --list-only, stop here (don't generate dashboard)
+            if args.list_only:
+                print("\n✅ 页面列表已生成，请使用 AI 分析这些页面")
+                print("分析完成后，运行 'python3 scripts/six_sense.py' 查看结果")
+                return
+        else:
+            print(f"没有找到最近 {args.analyze_days} 天的页面")
+            if args.list_only:
+                return
+    else:
+        # Normal mode: just view, no analysis
+        print("\n💡 提示：如需分析页面内容，请使用 --analyze-recent 参数")
+
+    # Step 7: Generate dashboard (filtering applied here)
     current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    generate_dashboard(merged_pages, current_time, earliest_visit_time, blacklist_patterns)
+    generate_dashboard(merged_pages, current_time, earliest_visit_time, blacklist_patterns, insights_cache)
     print(f"Dashboard generated at {DASHBOARD_FILE}")
 
-    # Step 7: Open dashboard
+    # Step 8: Open dashboard
     open_dashboard()
     print("Dashboard opened in browser")
 
